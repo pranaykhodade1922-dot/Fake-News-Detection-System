@@ -9,6 +9,7 @@ JSON files.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -141,7 +142,7 @@ class AuditStore:
         if self.sqlite_path:
             path = Path(self.sqlite_path)
             path.parent.mkdir(parents=True, exist_ok=True)
-            with sqlite3.connect(self.sqlite_path) as connection:
+            with contextlib.closing(sqlite3.connect(self.sqlite_path)) as connection, connection:
                 connection.execute(
                     """
                     CREATE TABLE IF NOT EXISTS audits (
@@ -168,7 +169,7 @@ class AuditStore:
             while len(self._memory) > self.max_memory_records:
                 self._memory.popitem(last=False)
             return
-        with sqlite3.connect(self.sqlite_path) as connection:
+        with contextlib.closing(sqlite3.connect(self.sqlite_path)) as connection, connection:
             connection.execute(
                 "INSERT OR REPLACE INTO audits (id, created_at, record_hash, signature, record_json) "
                 "VALUES (?, ?, ?, ?, ?)",
@@ -185,7 +186,7 @@ class AuditStore:
         if not self.sqlite_path:
             return self._memory.get(record_id)
         try:
-            with sqlite3.connect(self.sqlite_path) as connection:
+            with contextlib.closing(sqlite3.connect(self.sqlite_path)) as connection, connection:
                 row = connection.execute(
                     "SELECT record_json FROM audits WHERE id = ?", (record_id,)
                 ).fetchone()
@@ -209,7 +210,7 @@ class AuditStore:
                 reverse=True,
             )[:limit]
         try:
-            with sqlite3.connect(self.sqlite_path) as connection:
+            with contextlib.closing(sqlite3.connect(self.sqlite_path)) as connection, connection:
                 rows = connection.execute(
                     "SELECT record_json FROM audits ORDER BY created_at DESC LIMIT ?",
                     (limit,),

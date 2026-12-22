@@ -6,9 +6,11 @@ Storage is optional. Set ``FND_BRAIN_SESSION_DB`` (for example
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import threading
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -55,8 +57,10 @@ class SessionStore:
             )
             conn.commit()
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.path, timeout=10)
+    @contextlib.contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        with contextlib.closing(sqlite3.connect(self.path, timeout=10)) as conn, conn:
+            yield conn
 
     def ensure_session(self, session_id: str, title: str = "") -> None:
         now = _utc_now()
